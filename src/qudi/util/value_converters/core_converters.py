@@ -20,9 +20,11 @@ If not, see <https://www.gnu.org/licenses/>.
 """
 
 __all__ = ['FitParametersConverter', 'FitConfigurationConverter', 'NumpyNumberConverter',
-           'NumpyBoolConverter', 'NumpyDtypeConverter']
+           'NumpyBoolConverter', 'NumpyDtypeConverter', 'NdarrayConverter', 'ComplexConverter',
+           'DatetimeConverter', 'DateConverter', 'TimedeltaConverter']
 
 import math
+from datetime import date, datetime, time, timedelta
 from typing import Any
 import lmfit
 import numpy as np
@@ -124,10 +126,14 @@ class NumpyNumberConverter(ValueConverter):
     """Stores numpy integer, float and complex scalars as the matching Python number."""
     target = np.number
 
-    def unstructure(self, obj: np.number) -> int | float | complex:
+    def unstructure(self, obj: np.number) -> int | float | str:
+        if isinstance(obj, np.complexfloating):
+            return ComplexConverter().unstructure(obj.item())
         return obj.item()
 
     def structure(self, value: Any, type_: type) -> np.number:
+        if issubclass(type_, np.complexfloating):
+            return type_(ComplexConverter().structure(value, complex))
         return type_(value)
 
 
@@ -162,3 +168,96 @@ class NumpyDtypeConverter(ValueConverter):
 
     def structure(self, value: Any, type_: type) -> np.dtype:
         return np.dtype(value)
+
+
+class ComplexConverter(ValueConverter):
+    """Stores complex numbers as their Python string representation, e.g. '(1+2j)'."""
+    target = complex
+
+    def unstructure(self, obj: complex) -> str:
+        return str(complex(obj))
+
+    def structure(self, value: Any, type_: type) -> complex:
+        if isinstance(value, (str, complex, int, float)) and not isinstance(value, bool):
+            return complex(value)
+        raise TypeError(f'Can not structure {value!r} as complex.')
+
+
+class NdarrayConverter(ValueConverter):
+    """Stores a numpy.ndarray as a nested list (ndarray.tolist).
+
+    dtype is not stored: restored arrays get the dtype numpy infers from the list (e.g. float32
+    comes back as float64). Complex elements are stored as strings like '(1+2j)'; a string array
+    whose elements all parse as complex numbers containing 'j' is restored as complex array.
+    """
+    target = np.ndarray
+
+    _complex_converter = ComplexConverter()
+
+    def unstructure(self, obj: np.ndarray) -> list | int | float | bool | str:
+        if np.iscomplexobj(obj):
+            to_str = np.vectorize(self._complex_converter.unstructure, otypes=[object])
+            return to_str(obj).tolist()
+        return obj.tolist()
+
+    def structure(self, value: Any, type_: type) -> np.ndarray:
+        array = np.asarray(value)
+        if array.dtype.kind == 'U' and array.size > 0 and all('j' in s for s in array.flat):
+            try:
+                return np.vectorize(complex, otypes=[complex])(array)
+            except ValueError:
+                pass
+        return array
+
+
+class DatetimeConverter(ValueConverter):
+    """Stores datetime as ISO 8601 string, keeping microseconds and timezone.
+
+    Also accepts native datetime and date (as loaded by YAML); a date becomes midnight.
+    """
+    target = datetime
+
+    def unstructure(self, obj: datetime) -> str:
+        return obj.isoformat()
+
+    def structure(self, value: Any, type_: type) -> datetime:
+        if isinstance(value, datetime):
+            return value
+        if isinstance(value, date):
+            return datetime.combine(value, time())
+        if isinstance(value, str):
+            return datetime.fromisoformat(value)
+        raise TypeError(f'Can not structure {value!r} as datetime.')
+
+
+class DateConverter(ValueConverter):
+    """Stores date as ISO 8601 string, e.g. '2026-05-21'. Also accepts native date (YAML)."""
+    target = date
+
+    def unstructure(self, obj: date) -> str:
+        return obj.isoformat()
+
+    def structure(self, value: Any, type_: type) -> date:
+        # datetime is a subclass of date; converting it would silently drop the time
+        if isinstance(value, datetime):
+            raise TypeError(f'Can not structure datetime {value!r} as date.')
+        if isinstance(value, date):
+            return value
+        if isinstance(value, str):
+            return date.fromisoformat(value)
+        raise TypeError(f'Can not structure {value!r} as date.')
+
+
+class TimedeltaConverter(ValueConverter):
+    """Stores timedelta as float seconds."""
+    target = timedelta
+
+    def unstructure(self, obj: timedelta) -> float:
+        return obj.total_seconds()
+
+    def structure(self, value: Any, type_: type) -> timedelta:
+        if isinstance(value, timedelta):
+            return value
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return timedelta(seconds=value)
+        raise TypeError(f'Can not structure {value!r} as timedelta.')
