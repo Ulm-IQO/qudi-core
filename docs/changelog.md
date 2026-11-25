@@ -13,6 +13,7 @@
 
 ### New Features
 - Added support for cattrs with a framework for defining custom hooks and converter.
+- Added value converters in `qudi.util.value_converters.core_converters` for `lmfit.Parameters`, `FitConfiguration`, numpy scalars, `numpy.dtype`, `numpy.ndarray`, `complex`, `datetime`, `date` and `timedelta`. Other qudi packages can add converters to the `qudi.util.value_converters` namespace.
 - Added a utility file (module finder) and some generic functions to iterate and find modules from a namespace/directory. 
 - Added an new `ConnectorList` type for connecting an unspecified number of modules of the same interface to a module.
 - Added Generic type and updated type hints for ConfigOption, StatusVariable, and ConnectorList classes
