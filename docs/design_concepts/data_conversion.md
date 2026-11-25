@@ -46,18 +46,20 @@ That is the whole registration — no manual `register(...)` call and no YAML ta
 The converter object finds the hook by scanning the namespace.
 
 ## Using the converter
-With the existing datetime converter , string values can be converted/structured to datetime objects
+qudi-core ships a converter for `lmfit.Parameters`. It stores each parameter as a readable mapping of its
+settings (value, bounds, expression, fit results, ...) and restores it losslessly:
 
 ```python
-from qudi.util.data_conversion import get_converter, structure
-from datetime import datetime
+import lmfit
+from qudi.util.data_conversion import get_converter
 
 conv = get_converter()
 
-dt = "2026-05-21"
+params = lmfit.models.GaussianModel().make_params(amplitude=1, center=0, sigma=1)
+plain = conv.unstructure(params)
+# {'amplitude': {'value': 1.0, 'vary': True}, ..., 'fwhm': {'value': 2.35482, 'vary': False, 'expr': '2.3548200*sigma', ...}}
 
-dt = conv.structure(dt, datetime)
-
+restored = conv.structure(plain, lmfit.Parameters)
 ```
 
 
