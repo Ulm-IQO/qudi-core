@@ -26,9 +26,10 @@ import importlib
 import logging
 from logging import Logger
 from collections.abc import Callable
-from typing import List, Type, Dict, Any
+from typing import TYPE_CHECKING, List, Type, Dict, Any
 
-from qudi.core import  Base
+if TYPE_CHECKING:
+    from qudi.core import Base
 from qudi.util.helpers import iter_modules_recursive
 
 
@@ -50,7 +51,7 @@ def get_module_names_from_ns(namespace: object) -> List[str]:
                         iter_modules_recursive(namespace.__path__, f'{namespace.__name__}.')]
         return list(dict.fromkeys(module_names))
 
-def get_classes_in_module(module: object, predicate: Callable[[Any], bool] | None , simple_module_name: bool) -> Dict[str, Type[Base]]:
+def get_classes_in_module(module: object, predicate: Callable[[Any], bool] | None , simple_module_name: bool) -> Dict[str, Type['Base']]:
         """
         Get module, class pairs for a module
         
@@ -77,7 +78,7 @@ def get_classes_in_module(module: object, predicate: Callable[[Any], bool] | Non
             return {f'{module.__name__}.{name}': obj for name, obj in members if
                 obj.__module__ == module.__name__}
         
-def get_modules_from_ns(namespace: object, predicate: Callable[[Any], bool] | None = None, simple_module_name: bool = True, logger: Logger = None) -> Dict[str, Type[Base]]:
+def get_modules_from_ns(namespace: object, predicate: Callable[[Any], bool] | None = None, simple_module_name: bool = True, logger: Logger = None) -> Dict[str, Type['Base']]:
         """
         Get modules from a namespace
         
@@ -124,7 +125,7 @@ def iter_directory_module_names(path: str):
     yield from module_names
 
 
-def get_modules_from_path(path: str, predicate:  Callable[[Any], bool] | None = None, *, reload=True) -> List[Type[Base]]:
+def get_modules_from_path(path: str, predicate:  Callable[[Any], bool] | None = None, *, reload=True) -> List[Type['Base']]:
     """ Collect all modules matching ``predicate`` from the loose ``*.py`` modules in a directory.
     """
     class_list = list()
