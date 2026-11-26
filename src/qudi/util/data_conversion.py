@@ -1,12 +1,11 @@
 # -*- coding: utf-8 -*-
 """
-Class-based value converters ( cattrs hooks) for qudi.
+Conversion of objects to plain Python data and back, based on value converters.
 
 Every converter is a subclass of `ValueConverter` that sets `target` to the class it
 handles and implements `unstructure` and `structure`. All such subclasses in the
 `qudi.util.value_converters` namespace are discovered on first use and registered on one shared
 converter, which is used by the module-level `structure` and `unstructure` functions.
-
 
 Copyright (c) 2021, the qudi developers. See the AUTHORS.md file at the top-level directory of this
 distribution and on <https://github.com/Ulm-IQO/qudi-core/>
@@ -27,32 +26,72 @@ If not, see <https://www.gnu.org/licenses/>.
 
 __all__ = ['ValueConverter', 'structure', 'unstructure', 'registered_converters']
 
-import functools
 import logging
 import threading
 from abc import ABC, abstractmethod
 from typing import Any, TypeVar
 from types import MappingProxyType
-from functools import partial
+from functools import cache, partial
 from cattrs import Converter
 
 from qudi.util.module_finder import get_modules_from_ns, is_subclass
 
 
 class ValueConverter(ABC):
-    """Base cattrs hook class: set `target` and implement both directions."""
+    """Base class for value converters that convert one type to plain Python data and back.
+
+    Subclasses placed in the `qudi.util.value_converters` namespace are registered automatically.
+    A converter also handles subclasses of its target, so `structure` should create an instance of
+    the requested `type_` rather than of `target`.
+
+    Attributes
+    ----------
+    target : type
+        Class handled by this converter. Each class may only be handled by one converter.
+    """
 
     target: type | None = None
 
     @abstractmethod
     def unstructure(self, obj: Any) -> Any:
-        """Object -> primitives."""
+        """Converts obj into plain Python data (None, bool, int, float, str, list, dict).
+
+        Parameters
+        ----------
+        obj : target
+            Object to convert; may also be an instance of a subclass of target.
+
+        Returns
+        -------
+        Any
+            Plain Python data that `structure` can convert back.
+        """
 
     @abstractmethod
     def structure(self, value: Any, type_: type) -> Any:
-        """Primitives -> object."""
+        """Converts plain Python data back into an object of type_.
+
+        Parameters
+        ----------
+        value : Any
+            Plain Python data as returned by `unstructure`, or as loaded from a file.
+        type_ : type
+            Requested type; target or a subclass of it.
+
+        Returns
+        -------
+        type_
+            The restored object.
+        """
 
     def register(self, converter: Converter) -> None:
+        """Registers unstructure and structure for target on converter.
+
+        Parameters
+        ----------
+        converter : cattrs.Converter
+            Converter to register on.
+        """
         if not isinstance(self.target, type):
             raise TypeError(f'{type(self).__name__}.target must be a class, got {self.target!r}')
         converter.register_unstructure_hook(self.target, self.unstructure)
@@ -63,7 +102,7 @@ _log = logging.getLogger(__name__)
 _is_converter_class = partial(is_subclass, base=ValueConverter)
 
 
-@functools.cache
+@cache
 def _build() -> tuple[Converter, dict[type, type[ValueConverter]]]:
     """Builds the shared converter from all valid ValueConverter subclasses in the namespace.
 
@@ -141,4 +180,3 @@ def unstructure(obj: Any, unstructure_as: Any = None) -> Any:
 def registered_converters() -> MappingProxyType[type, type[ValueConverter]]:
     """Read-only mapping of target type to the ValueConverter class handling it."""
     return MappingProxyType(_shared()[1])
-

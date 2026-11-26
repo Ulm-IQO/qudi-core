@@ -1,32 +1,34 @@
 ---
-title: qudi-core | A framework for modular measurement applications
+layout: default
+title: qudi-core
 ---
 
 [index](../index.md)
 
 ---
 
-# Serialization Hooks
+# Data Conversion
 
 When qudi stores/loads data (e.g. for [`StatusVar`](../design_concepts/status_variables.md) or [`DataStorage`](../core_elements/data_storage.md)) it needs to be serialized, most commonly into a standard Python data type so the storage interface can store/load the data.
 This conversion is done centrally with the [cattrs](https://catt.rs) package so each storage interface can expect only a standardized format of data.
-A lot of standard datatypes are supported out of the box, additionally this implementation offers the ability to add unstructure/structure hooks in the qudi namespace to also add more complex custom datatype serialization.
+A lot of standard datatypes are supported out of the box. Custom types are supported by adding value converters to the
+`qudi.util.value_converters` namespace.
 
 ## Concepts
 
-A cattrs hook converts one custom type in two directions:
+A value converter converts one custom type in two directions:
 
 - `unstructure`: custom object → serializable primitive.
 - `structure`: primitive → custom object.
 
-`qudi.util.data_conversion.ValueConverter` is the base class for all custom hooks that set `target` to the type they
-handle and implement both methods.
+`qudi.util.data_conversion.ValueConverter` is the base class for all value converters. Subclasses set `target` to the
+type they handle and implement both methods.
 
 `structure(value, type_)` and `unstructure(obj)` in `qudi.util.data_conversion` are the public interface. On first use, every
 `ValueConverter` subclass in the `qudi.util.value_converters` namespace is discovered and registered on one shared,
 private converter, which is reused afterwards. Converters are added only through the namespace.
 
-## Writing a hook
+## Writing a value converter
 
 Place a `ValueConverter` subclass in the `qudi.util.value_converters` namespace:
 
@@ -45,7 +47,7 @@ class FancyDataTypeConverter(ValueConverter):
 ```
 
 That is the whole registration — no manual `register(...)` call and no YAML tag.
-The converter object finds the hook by scanning the namespace.
+The converter is found by scanning the namespace.
 
 ## Shipped converters
 
@@ -81,7 +83,6 @@ plain = unstructure(params)
 
 restored = structure(plain, lmfit.Parameters)
 ```
-
 
 In a `StatusVar`:
 

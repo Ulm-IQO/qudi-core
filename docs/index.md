@@ -38,7 +38,6 @@ has_children: true
 - [Data Storage](core_elements/data_storage.md)
 - Data Fit Models
 
-
 ### Programming Guidelines
 - [Code Style](programming_guidelines/code_style.md)
 - Writing qudi Modules
