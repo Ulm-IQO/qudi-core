@@ -84,7 +84,7 @@ class ValueConverter(ABC):
             The restored object.
         """
 
-    def register(self, converter: Converter) -> None:
+    def _register(self, converter: Converter) -> None:
         """Registers unstructure and structure for target on converter.
 
         Parameters
@@ -133,7 +133,7 @@ def _build() -> tuple[Converter, dict[type, type[ValueConverter]]]:
 
     converter = Converter()
     for cls in owners.values():
-        cls().register(converter)
+        cls()._register(converter)
     return converter, owners
 
 
