@@ -28,6 +28,7 @@ If not, see <https://www.gnu.org/licenses/>.
 __all__ = ['ValueConverter', 'structure', 'unstructure', 'registered_converters']
 
 import functools
+import logging
 import threading
 from abc import ABC, abstractmethod
 from typing import Any, TypeVar
@@ -58,37 +59,48 @@ class ValueConverter(ABC):
         converter.register_structure_hook(self.target, self.structure)
 
 
+_log = logging.getLogger(__name__)
 _is_converter_class = partial(is_subclass, base=ValueConverter)
-
 
 
 @functools.cache
 def _build() -> tuple[Converter, dict[type, type[ValueConverter]]]:
-    """ Build a cattrs converter that automatically registers hooks(value converters) in the namespace, built once on first use.
-    Also reutrns dict of registered value converters"""
+    """Builds the shared converter from all valid ValueConverter subclasses in the namespace.
 
+    Invalid converters (target is not a class) and duplicate targets are logged and skipped, so one
+    faulty converter does not disable conversion for all other types. For duplicate targets, the
+    converter with the alphabetically first qualified name wins.
+
+    Returns
+    -------
+    tuple[Converter, dict[type, type[ValueConverter]]]
+        The converter and a mapping of target type to the ValueConverter class registered for it.
+    """
     import qudi.util.value_converters as ns
     classes = get_modules_from_ns(ns, _is_converter_class, simple_module_name=False)
 
-    # Guarding against multiple hooks(value converters) registered for the same target type
     owners: dict[type, type[ValueConverter]] = {}
-    for cls in classes.values():
-        target = cls.target
-        if not isinstance(target, type):
-            raise TypeError(f'{cls.__module__}.{cls.__qualname__}.target must be a class, '
-                            f'got {target!r}')
-        if target in owners:
-            other = owners[target]
-            raise TypeError(
-                f'Conflicting value converters for {target.__qualname__}: '
-                f'{other.__module__}.{other.__qualname__} and {cls.__module__}.{cls.__qualname__}'
-            )
-        owners[target] = cls
+    for cls in sorted(classes.values(), key=_qualified_name):
+        if not isinstance(cls.target, type):
+            _log.error(f'Skipping value converter {_qualified_name(cls)}: '
+                       f'target must be a class, got {cls.target!r}')
+            continue
+        if cls.target in owners:
+            _log.error(f'Skipping value converter {_qualified_name(cls)}: '
+                       f'{_qualified_name(owners[cls.target])} already converts '
+                       f'{cls.target.__qualname__}')
+            continue
+        owners[cls.target] = cls
 
     converter = Converter()
     for cls in owners.values():
         cls().register(converter)
     return converter, owners
+
+
+def _qualified_name(cls: type) -> str:
+    return f'{cls.__module__}.{cls.__qualname__}'
+
 
 T = TypeVar('T')
 _build_lock = threading.Lock()
