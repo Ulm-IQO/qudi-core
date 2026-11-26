@@ -22,7 +22,9 @@ A cattrs hook converts one custom type in two directions:
 `qudi.util.data_conversion.ValueConverter` is the base class for all custom hooks that set `target` to the type they
 handle and implement both methods.
 
-`get_converter()` discovers every ValueConverter subclass in the qudi.util.value_converters namespace and registers it on a single shared cattrs Converter. The converter is built once, on first use, and reused afterwards.
+`structure(value, type_)` and `unstructure(obj)` in `qudi.util.data_conversion` are the public interface. On first use, every
+`ValueConverter` subclass in the `qudi.util.value_converters` namespace is discovered and registered on one shared,
+private converter, which is reused afterwards. Converters are added only through the namespace.
 
 ## Writing a hook
 
@@ -71,25 +73,25 @@ settings (value, bounds, expression, fit results, ...) and restores it losslessl
 
 ```python
 import lmfit
-from qudi.util.data_conversion import get_converter
-
-conv = get_converter()
+from qudi.util.data_conversion import structure, unstructure
 
 params = lmfit.models.GaussianModel().make_params(amplitude=1, center=0, sigma=1)
-plain = conv.unstructure(params)
+plain = unstructure(params)
 # {'amplitude': {'value': 1.0, 'vary': True}, ..., 'fwhm': {'value': 2.35482, 'vary': False, 'expr': '2.3548200*sigma', ...}}
 
-restored = conv.structure(plain, lmfit.Parameters)
+restored = structure(plain, lmfit.Parameters)
 ```
 
 
+In a `StatusVar`:
+
 ```python
-converter =  get_converter()
+from qudi.util.data_conversion import structure, unstructure
 
 _my_status_variable = StatusVar(
     default=FancyDataType(1, 2),
-    constructor=lambda value: converter.structure(value, FancyDataType),
-    representer=lambda value: converter.unstructure(value),
+    constructor=lambda value: structure(value, FancyDataType),
+    representer=unstructure,
 )
 ```
 

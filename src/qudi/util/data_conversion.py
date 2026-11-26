@@ -3,8 +3,9 @@
 Class-based value converters ( cattrs hooks) for qudi.
 
 Every converter is a subclass of `ValueConverter` that sets `target` to the class it
-handles and implements `unstructure` and `structure`. `get_converter` discovers all
-such subclasses in the `qudi.util.value_converters` namespace and registers them.
+handles and implements `unstructure` and `structure`. All such subclasses in the
+`qudi.util.value_converters` namespace are discovered on first use and registered on one shared
+converter, which is used by the module-level `structure` and `unstructure` functions.
 
 
 Copyright (c) 2021, the qudi developers. See the AUTHORS.md file at the top-level directory of this
@@ -24,11 +25,12 @@ You should have received a copy of the GNU Lesser General Public License along w
 If not, see <https://www.gnu.org/licenses/>.
 """
 
-__all__ = ['ValueConverter', 'get_converter', 'registered_converters']
+__all__ = ['ValueConverter', 'structure', 'unstructure', 'registered_converters']
 
 import functools
+import threading
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, TypeVar
 from types import MappingProxyType
 from functools import partial
 from cattrs import Converter
@@ -88,11 +90,43 @@ def _build() -> tuple[Converter, dict[type, type[ValueConverter]]]:
         cls().register(converter)
     return converter, owners
 
-def get_converter() -> Converter:
-    """Returns the built converter."""
-    return _build()[0]
+T = TypeVar('T')
+_build_lock = threading.Lock()
+
+
+def _shared() -> tuple[Converter, dict[type, type[ValueConverter]]]:
+    """Returns the shared converter and its registry, building them once even under concurrent first calls."""
+    with _build_lock:
+        return _build()
+
+
+def structure(value: Any, type_: type[T]) -> T:
+    """Converts plain Python data into an object of type_ using all registered value converters.
+
+    Parameters
+    ----------
+    value : Any
+        Plain Python data, e.g. as loaded from a file.
+    type_ : type
+        Type to create, e.g. a class with a registered value converter or a dataclass.
+    """
+    return _shared()[0].structure(value, type_)
+
+
+def unstructure(obj: Any, unstructure_as: Any = None) -> Any:
+    """Converts obj into plain Python data using all registered value converters.
+
+    Parameters
+    ----------
+    obj : Any
+        Object to convert.
+    unstructure_as : Any, optional
+        Type to convert obj as instead of its own type, e.g. a declared base class or Optional.
+    """
+    return _shared()[0].unstructure(obj, unstructure_as=unstructure_as)
+
 
 def registered_converters() -> MappingProxyType[type, type[ValueConverter]]:
     """Read-only mapping of target type to the ValueConverter class handling it."""
-    return MappingProxyType(_build()[1])
+    return MappingProxyType(_shared()[1])
 
