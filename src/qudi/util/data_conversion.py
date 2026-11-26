@@ -27,7 +27,6 @@ If not, see <https://www.gnu.org/licenses/>.
 __all__ = ['ValueConverter', 'structure', 'unstructure', 'registered_converters']
 
 import logging
-import threading
 from abc import ABC, abstractmethod
 from typing import Any, TypeVar
 from types import MappingProxyType
@@ -35,14 +34,15 @@ from functools import cache, partial
 from cattrs import Converter
 
 from qudi.util.module_finder import get_modules_from_ns, is_subclass
+from qudi.util.mutex import RecursiveMutex
 
 
 class ValueConverter(ABC):
     """Base class for value converters that convert one type to plain Python data and back.
 
     Subclasses placed in the `qudi.util.value_converters` namespace are registered automatically.
-    A converter also handles subclasses of its target, so `structure` should create an instance of
-    the requested `type_` rather than of `target`.
+    A converter also handles subclasses of its target; `structure` then receives the subclass as
+    `type_` and should create it where possible.
 
     Attributes
     ----------
@@ -142,7 +142,7 @@ def _qualified_name(cls: type) -> str:
 
 
 T = TypeVar('T')
-_build_lock = threading.Lock()
+_build_lock = RecursiveMutex()
 
 
 def _shared() -> tuple[Converter, dict[type, type[ValueConverter]]]:

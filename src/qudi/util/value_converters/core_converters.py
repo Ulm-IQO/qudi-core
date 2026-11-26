@@ -20,15 +20,14 @@ If not, see <https://www.gnu.org/licenses/>.
 """
 
 __all__ = ['FitParametersConverter', 'FitConfigurationConverter', 'NumpyNumberConverter',
-           'NumpyBoolConverter', 'NumpyDtypeConverter', 'NdarrayConverter', 'ComplexConverter',
-           'DatetimeConverter', 'DateConverter', 'TimedeltaConverter']
+           'NdarrayConverter', 'ComplexConverter', 'DatetimeConverter', 'DateConverter']
 
 import math
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time
 from typing import Any
 import lmfit
 import numpy as np
-from qudi.util.data_conversion import ValueConverter
+from qudi.util.data_conversion import ValueConverter, unstructure
 from qudi.util.datafitting import FitConfiguration
 
 
@@ -39,8 +38,10 @@ def _to_float(value: Any) -> float | None:
 class FitParametersConverter(ValueConverter):
     """Stores lmfit.Parameters as a readable mapping of parameter name to its settings.
 
-    Lossless with respect to the pickled state of lmfit.Parameter. Settings equal to the lmfit
-    defaults (infinite bounds, no expression, no fit results, ...) are omitted.
+    Keeps all settings of each lmfit.Parameter. Settings equal to the lmfit defaults (infinite
+    bounds, no expression, no fit results, ...) are omitted. user_data is converted to plain data;
+    the types inside it are not restored. User-defined symbols of the expression interpreter
+    (lmfit.Parameters usersyms) are not stored.
     """
     target = lmfit.Parameters
 
@@ -57,7 +58,7 @@ class FitParametersConverter(ValueConverter):
             if param.brute_step is not None:
                 settings['brute_step'] = float(param.brute_step)
             if param.user_data is not None:
-                settings['user_data'] = param.user_data
+                settings['user_data'] = unstructure(param.user_data)
             if param.stderr is not None:
                 settings['stderr'] = float(param.stderr)
             if param.correl is not None:
@@ -126,88 +127,36 @@ class NumpyNumberConverter(ValueConverter):
     """Stores numpy integer, float and complex scalars as the matching Python number."""
     target = np.number
 
-    def unstructure(self, obj: np.number) -> int | float | str:
-        if isinstance(obj, np.complexfloating):
-            return ComplexConverter().unstructure(obj.item())
+    def unstructure(self, obj: np.number) -> int | float | complex:
         return obj.item()
 
     def structure(self, value: Any, type_: type) -> np.number:
-        if issubclass(type_, np.complexfloating):
-            return type_(ComplexConverter().structure(value, complex))
         return type_(value)
 
 
-class NumpyBoolConverter(ValueConverter):
-    """Stores numpy.bool_ as Python bool."""
-    target = np.bool_
-
-    def unstructure(self, obj: np.bool_) -> bool:
-        return bool(obj)
-
-    def structure(self, value: Any, type_: type) -> np.bool_:
-        return np.bool_(value)
-
-
-class NumpyDtypeConverter(ValueConverter):
-    """Stores a non-structured numpy.dtype by its name, e.g. 'int32' or 'datetime64[ns]'.
-
-    Falls back to the exact array-interface string (e.g. '>f8', '<U5') if the name alone does not
-    restore the dtype.
-    """
-    target = np.dtype
-
-    def unstructure(self, obj: np.dtype) -> str:
-        if obj.fields is not None:
-            raise TypeError(f'Structured numpy dtypes are not supported: {obj!r}')
-        try:
-            if np.dtype(obj.name) == obj:
-                return obj.name
-        except TypeError:
-            pass
-        return obj.str
-
-    def structure(self, value: Any, type_: type) -> np.dtype:
-        return np.dtype(value)
-
-
 class ComplexConverter(ValueConverter):
-    """Stores complex numbers as their Python string representation, e.g. '(1+2j)'."""
+    """Keeps complex numbers native when storing; restores them from numbers or strings like '(1+2j)'."""
     target = complex
 
-    def unstructure(self, obj: complex) -> str:
-        return str(complex(obj))
+    def unstructure(self, obj: complex) -> complex:
+        return obj
 
     def structure(self, value: Any, type_: type) -> complex:
-        if isinstance(value, (str, complex, int, float)) and not isinstance(value, bool):
-            return complex(value)
-        raise TypeError(f'Can not structure {value!r} as complex.')
+        return complex(value)
 
 
 class NdarrayConverter(ValueConverter):
-    """Stores a numpy.ndarray as a nested list (ndarray.tolist).
+    """Stores a numpy.ndarray as a nested list of Python values (ndarray.tolist).
 
-    dtype is not stored: restored arrays get the dtype numpy infers from the list (e.g. float32
-    comes back as float64). Complex elements are stored as strings like '(1+2j)'; a string array
-    whose elements all parse as complex numbers containing 'j' is restored as complex array.
+    Restored arrays get the dtype numpy infers from the list.
     """
     target = np.ndarray
 
-    _complex_converter = ComplexConverter()
-
-    def unstructure(self, obj: np.ndarray) -> list | int | float | bool | str:
-        if np.iscomplexobj(obj):
-            to_str = np.vectorize(self._complex_converter.unstructure, otypes=[object])
-            return to_str(obj).tolist()
+    def unstructure(self, obj: np.ndarray) -> list | int | float | complex | bool | str:
         return obj.tolist()
 
     def structure(self, value: Any, type_: type) -> np.ndarray:
-        array = np.asarray(value)
-        if array.dtype.kind == 'U' and array.size > 0 and all('j' in s for s in array.flat):
-            try:
-                return np.vectorize(complex, otypes=[complex])(array)
-            except ValueError:
-                pass
-        return array
+        return np.asarray(value)
 
 
 class DatetimeConverter(ValueConverter):
@@ -246,18 +195,3 @@ class DateConverter(ValueConverter):
         if isinstance(value, str):
             return date.fromisoformat(value)
         raise TypeError(f'Can not structure {value!r} as date.')
-
-
-class TimedeltaConverter(ValueConverter):
-    """Stores timedelta as float seconds."""
-    target = timedelta
-
-    def unstructure(self, obj: timedelta) -> float:
-        return obj.total_seconds()
-
-    def structure(self, value: Any, type_: type) -> timedelta:
-        if isinstance(value, timedelta):
-            return value
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
-            return timedelta(seconds=value)
-        raise TypeError(f'Can not structure {value!r} as timedelta.')

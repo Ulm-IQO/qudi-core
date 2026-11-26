@@ -56,22 +56,17 @@ Subclasses of a target type are handled by the same converter.
 
 | Type | Stored as | Also accepted when loading |
 |---|---|---|
-| `lmfit.Parameters` | `{name: {'value', 'vary', ...}}`; only non-default settings (bounds, `expr`, `brute_step`, `user_data`, `stderr`, `correl`, `init_value`) | — |
+| `lmfit.Parameters` | `{name: {'value', 'vary', ...}}`; only non-default settings (bounds, `expr`, `brute_step`, `user_data` as plain data, `stderr`, `correl`, `init_value`) | — |
 | `qudi.util.datafitting.FitConfiguration` | `{'name', 'model', 'estimator', 'custom_parameters'}` with parameters as above | legacy `FitConfiguration.to_dict()` format |
-| `numpy.number` (int, float, complex scalars) | Python `int` / `float`; complex as string `'(1+2j)'` | — |
-| `numpy.bool_` | `bool` | — |
-| `numpy.dtype` | name, e.g. `'int32'`; exact string like `'>f8'` or `'<U5'` if the name is ambiguous. Structured dtypes are not supported. | — |
-| `numpy.ndarray` | nested list (`tolist()`); complex elements as `'(1+2j)'` strings. The dtype is not stored, e.g. float32 is restored as float64. | native `ndarray` |
-| `complex` | string `'(1+2j)'` | `int`, `float`, `complex` |
+| `numpy.number` (int, float, complex scalars) | Python `int` / `float` / `complex` | — |
+| `numpy.ndarray` (numeric, bool, string and complex arrays) | nested list (`tolist()`). Restored with the dtype numpy infers from the list. | native `ndarray` |
+| `complex` | Python `complex` (stored natively by qudi YAML and data storage) | any number, including numpy numbers; strings like `'(1+2j)'` |
 | `datetime.datetime` | ISO 8601 string, e.g. `'2026-05-21T10:30:00+02:00'` | native `datetime`; `date` (as midnight) |
 | `datetime.date` | ISO 8601 string, e.g. `'2026-05-21'` | native `date` |
-| `datetime.timedelta` | `float` seconds | native `timedelta`, `int` |
-
-Restored values get the type requested in `structure`, e.g. `numpy.float32` stays `numpy.float32`.
 
 ## Using the converter
 qudi-core ships a converter for `lmfit.Parameters`. It stores each parameter as a readable mapping of its
-settings (value, bounds, expression, fit results, ...) and restores it losslessly:
+settings (value, bounds, expression, fit results, ...) and restores it:
 
 ```python
 import lmfit
@@ -92,7 +87,7 @@ from qudi.util.data_conversion import structure, unstructure
 _my_status_variable = StatusVar(
     default=FancyDataType(1, 2),
     constructor=lambda value: structure(value, FancyDataType),
-    representer=unstructure,
+    representer=lambda value: unstructure(value),
 )
 ```
 
