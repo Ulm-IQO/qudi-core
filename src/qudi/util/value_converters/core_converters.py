@@ -124,13 +124,14 @@ class FitConfigurationConverter(ValueConverter):
 
 
 class NumpyNumberConverter(ValueConverter):
-    """Stores numpy integer, float and complex scalars as the matching Python number."""
-    target = np.number
+    """Stores numpy scalars (np.generic, e.g. integer, float, complex, bool) as the matching
+    Python value (numpy.generic.item)."""
+    target = np.generic
 
-    def unstructure(self, obj: np.number) -> int | float | complex:
+    def unstructure(self, obj: np.generic) -> Any:
         return obj.item()
 
-    def structure(self, value: Any, type_: type) -> np.number:
+    def structure(self, value: Any, type_: type) -> np.generic:
         return type_(value)
 
 

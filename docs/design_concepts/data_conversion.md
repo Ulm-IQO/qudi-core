@@ -58,7 +58,7 @@ Subclasses of a target type are handled by the same converter.
 |---|---|---|
 | `lmfit.Parameters` | `{name: {'value', 'vary', ...}}`; only non-default settings (bounds, `expr`, `brute_step`, `user_data` as plain data, `stderr`, `correl`, `init_value`) | — |
 | `qudi.util.datafitting.FitConfiguration` | `{'name', 'model', 'estimator', 'custom_parameters'}` with parameters as above | legacy `FitConfiguration.to_dict()` format |
-| `numpy.number` (int, float, complex scalars) | Python `int` / `float` / `complex` | — |
+| `numpy.generic` (numpy scalars, e.g. int, float, complex, bool) | the matching Python value (`item()`) | — |
 | `numpy.ndarray` (numeric, bool, string and complex arrays) | nested list (`tolist()`). Restored with the dtype numpy infers from the list. | native `ndarray` |
 | `complex` | Python `complex` (stored natively by qudi YAML and data storage) | any number, including numpy numbers; strings like `'(1+2j)'` |
 | `datetime.datetime` | ISO 8601 string, e.g. `'2026-05-21T10:30:00+02:00'` | native `datetime`; `date` (as midnight) |

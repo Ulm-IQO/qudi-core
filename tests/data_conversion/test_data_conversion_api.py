@@ -97,7 +97,7 @@ class TestRegistry(FreshConverterTestCase):
 
     def test_core_converters_are_discovered(self):
         registry = registered_converters()
-        for target in (lmfit.Parameters, FitConfiguration, np.number, np.ndarray, complex, datetime,
+        for target in (lmfit.Parameters, FitConfiguration, np.generic, np.ndarray, complex, datetime,
                        date):
             with self.subTest(target=target.__qualname__):
                 self.assertIn(target, registry)

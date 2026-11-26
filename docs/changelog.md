@@ -13,7 +13,7 @@
 
 ### New Features
 - Added data conversion based on cattrs: `qudi.util.data_conversion.unstructure` converts objects into plain Python data and `structure` restores them, using `ValueConverter` subclasses discovered in the `qudi.util.value_converters` namespace.
-- Added value converters in `qudi.util.value_converters.core_converters` for `lmfit.Parameters`, `FitConfiguration`, numpy number scalars, `numpy.ndarray`, `complex`, `datetime` and `date`. Other qudi packages can add converters to the `qudi.util.value_converters` namespace.
+- Added value converters in `qudi.util.value_converters.core_converters` for `lmfit.Parameters`, `FitConfiguration`, numpy scalars, `numpy.ndarray`, `complex`, `datetime` and `date`. Other qudi packages can add converters to the `qudi.util.value_converters` namespace.
 - Added a utility file (module finder) and some generic functions to iterate and find modules from a namespace/directory. 
 - Added an new `ConnectorList` type for connecting an unspecified number of modules of the same interface to a module.
 - Added Generic type and updated type hints for ConfigOption, StatusVariable, and ConnectorList classes
