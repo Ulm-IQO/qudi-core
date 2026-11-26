@@ -164,17 +164,15 @@ def structure(value: Any, type_: type[T]) -> T:
     return _shared()[0].structure(value, type_)
 
 
-def unstructure(obj: Any, unstructure_as: Any = None) -> Any:
+def unstructure(obj: Any) -> Any:
     """Converts obj into plain Python data using all registered value converters.
 
     Parameters
     ----------
     obj : Any
         Object to convert.
-    unstructure_as : Any, optional
-        Type to convert obj as instead of its own type, e.g. a declared base class or Optional.
     """
-    return _shared()[0].unstructure(obj, unstructure_as=unstructure_as)
+    return _shared()[0].unstructure(obj)
 
 
 def registered_converters() -> MappingProxyType[type, type[ValueConverter]]:

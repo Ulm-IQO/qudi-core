@@ -87,7 +87,7 @@ from qudi.util.data_conversion import structure, unstructure
 _my_status_variable = StatusVar(
     default=FancyDataType(1, 2),
     constructor=lambda value: structure(value, FancyDataType),
-    representer=lambda value: unstructure(value),
+    representer=unstructure,
 )
 ```
 
