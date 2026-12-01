@@ -21,6 +21,7 @@ Released on 07.10.2026
 - Dropped support for rpyc version 5 and lower
 
 ### Bugfixes
+- Replaced eval() with ast.literal_eval() in datastorage
 - Workaround for MRO resolution for remote module connections
 - Fixed client crashing when server disconnects for remote module connections by introduncing a new state for module- DISCONNECTED
 - Disabled deactivation of remote hardware module from client for remote module connections

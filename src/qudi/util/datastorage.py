@@ -27,10 +27,10 @@ __all__ = ('get_timestamp_filename', 'format_column_headers', 'format_header',
 
 import os
 import re
+import ast
 import copy
 import numpy as np
 import matplotlib.pyplot as plt
-import importlib
 
 from enum import Enum
 from datetime import datetime
@@ -42,6 +42,12 @@ from io import StringIO
 from qudi.util.mutex import Mutex
 from qudi.util.helpers import is_string_type, is_integer_type, is_float_type, is_complex_type
 from qudi.util.helpers import is_string, is_integer, is_float, is_complex, is_number
+
+def _literal_or_str(value):
+    try:
+        return ast.literal_eval(value)
+    except Exception:
+        return value
 
 
 class ImageFormat(Enum):
@@ -95,25 +101,7 @@ def metadata_to_str_dict(metadata):
 
 
 def str_dict_to_metadata(str_dict):
-    metadata = dict()
-    for param, value in str_dict.items():
-        try:
-            metadata[param] = eval(value)
-        except NameError as e:
-            match = re.match(r"name '(\w+)' is not defined", str(e))
-            if match:
-                missing_name = match.group(1)
-                try:
-                    modules = {}
-                    modules[missing_name] = importlib.import_module(missing_name)
-                    metadata[param] = eval(value, modules)
-                except Exception as e:
-                    metadata[param] = value
-            else:
-                metadata[param] = value
-        except Exception:
-            metadata[param] = value
-    return metadata
+    return {param: _literal_or_str(value) for param, value in str_dict.items()}
 
 
 def _is_dtype_class(obj):
@@ -286,13 +274,13 @@ def get_info_from_header(header):
         else:
             general['column_dtypes'] = None
     if general['comments']:
-        general['comments'] = eval(general['comments'])
+        general['comments'] = ast.literal_eval(general['comments'])
     if general['delimiter']:
-        general['delimiter'] = eval(general['delimiter'])
+        general['delimiter'] = ast.literal_eval(general['delimiter'])
     if general['notes']:
-        general['notes'] = eval(general['notes'])
+        general['notes'] = ast.literal_eval(general['notes'])
     if general['column_headers']:
-        general['column_headers'] = tuple(eval(general['column_headers']).split(';;'))
+        general['column_headers'] = tuple(ast.literal_eval(general['column_headers']).split(';;'))
 
     # extract metadata
     if config.has_section('Metadata'):
