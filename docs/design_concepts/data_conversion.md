@@ -51,32 +51,42 @@ The converter is found by scanning the namespace.
 
 ## Shipped converters
 
-qudi-core ships these converters in `qudi.util.value_converters.core_converters`.
+qudi-core ships these converters in `qudi.util.value_converters namespace.
 Subclasses of a target type are handled by the same converter.
 
 | Type | Stored as | Also accepted when loading |
 |---|---|---|
-| `lmfit.Parameters` | `{name: {'value', 'vary', ...}}`; only non-default settings (bounds, `expr`, `brute_step`, `user_data` as plain data, `stderr`, `correl`, `init_value`) | — |
-| `qudi.util.datafitting.FitConfiguration` | `{'name', 'model', 'estimator', 'custom_parameters'}` with parameters as above | legacy `FitConfiguration.to_dict()` format |
 | `numpy.generic` (numpy scalars, e.g. int, float, complex, bool) | the matching Python value (`item()`) | — |
-| `numpy.ndarray` (numeric, bool, string and complex arrays) | nested list (`tolist()`). Restored with the dtype numpy infers from the list. | native `ndarray` |
+| `numpy.ndarray` (numeric, bool, string, datetime and complex arrays) | `{'dtype', 'data'}` with a nested list. Large, complex and zero-length arrays as `.npy` file (`{'npy_file'}`) inside `npy_sidecar_dir`, otherwise as base64 (`{'npy'}`). | native `ndarray`; nested list |
 | `complex` | Python `complex` (stored natively by qudi YAML and data storage) | any number, including numpy numbers; strings like `'(1+2j)'` |
 | `datetime.datetime` | ISO 8601 string, e.g. `'2026-05-21T10:30:00+02:00'` | native `datetime`; `date` (as midnight) |
 | `datetime.date` | ISO 8601 string, e.g. `'2026-05-21'` | native `date` |
 
 ## Using the converter
-qudi-core ships a converter for `lmfit.Parameters`. It stores each parameter as a readable mapping of its
-settings (value, bounds, expression, fit results, ...) and restores it:
+Pass the target type to `structure`, because the stored data does not contain it:
 
 ```python
-import lmfit
+import numpy as np
 from qudi.util.data_conversion import structure, unstructure
 
-params = lmfit.models.GaussianModel().make_params(amplitude=1, center=0, sigma=1)
-plain = unstructure(params)
-# {'amplitude': {'value': 1.0, 'vary': True}, ..., 'fwhm': {'value': 2.35482, 'vary': False, 'expr': '2.3548200*sigma', ...}}
+plain = unstructure(np.array([1, 2, 3], dtype=np.uint16))
+# {'dtype': '<u2', 'data': [1, 2, 3]}
 
-restored = structure(plain, lmfit.Parameters)
+restored = structure(plain, np.ndarray)
+```
+
+Large arrays can be stored as separate `.npy` files next to the YAML file. Use `npy_sidecar_dir` for both saving and
+loading. The optional `max_inline_size` sets the number of elements up to which arrays stay inline (default 1000):
+
+```python
+from qudi.util.value_converters.numpy_converters import npy_sidecar_dir
+from qudi.util.yaml import yaml_dump, yaml_load
+
+with npy_sidecar_dir(directory, max_inline_size=50):
+    yaml_dump(file_path, unstructure(data))
+
+with npy_sidecar_dir(directory):
+    data = structure(yaml_load(file_path), MyDataclass)
 ```
 
 In a `StatusVar`:
