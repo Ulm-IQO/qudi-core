@@ -9,7 +9,7 @@ None
 None
 
 ### New Features
-None
+- Added MeasurementSaver to centralize measurement data saving
 
 ### Other
 None
