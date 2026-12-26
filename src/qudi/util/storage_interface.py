@@ -57,7 +57,6 @@ def get_all_storage_classes() -> Dict[str, Type[DataStorageBase]]:
     """Return the available storage classes by name, e.g. 'text', 'csv' or 'npy'."""
     return _storage_classes.copy()
 
-print(get_all_storage_classes())
 
 class MeasurementSaver:
     """Helper that all data saving can be routed through.
@@ -114,7 +113,8 @@ class MeasurementSaver:
         items: Iterable = metadata if isinstance(metadata, (list, tuple)) else (metadata,)
         merged: dict[str, Any] = {}
         for item in items:
-            merged.update(self._to_metadata_dict(item))
+            if item is not None:
+                merged.update(self._to_metadata_dict(item))
         return merged
 
     # -------------- name patching --
@@ -138,13 +138,13 @@ class MeasurementSaver:
                      **storage_options) -> Iterator['MeasurementSaver']:
         """Group several saves into one operation sharing one storage and timestamp."""
         with self._thread_lock:
-            self._timestamp = datetime.datetime.now()
-            self._session_storage = self._create_storage(root_dir, storage_cls, **storage_options)
+            storage = self._create_storage(root_dir, storage_cls, **storage_options)
+            previous = self._timestamp, self._session_storage
+            self._timestamp, self._session_storage = datetime.datetime.now(), storage
             try:
                 yield self
             finally:
-                self._timestamp = None
-                self._session_storage = None
+                self._timestamp, self._session_storage = previous
 
     def save_data(self, data, *, metadata: Any = None, root_dir=None, storage_cls=None,
                   storage_options: Optional[dict] = None, **kwargs):
